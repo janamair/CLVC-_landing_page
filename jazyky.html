@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slovíčka – aplikace na výuku cizích jazyků</title>
+<meta name="description" content="Jednoduchá offline aplikace na učení slovíček: kartičky, kvíz, psaní a poslech v angličtině, němčině, španělštině a francouzštině.">
+<style>
+:root{--bg:#f6f4ef;--ink:#1f2a37;--muted:#667085;--card:#fff;--line:#e4e0d8;--brand:#2f6fed;--brand-d:#1f55c4;--ok:#1a7f4b;--okbg:#e3f5ea;--bad:#b42318;--badbg:#fde8e6;--warn:#f5b300}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+button{font:inherit;cursor:pointer}
+header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;flex-wrap:wrap}
+h1{font-size:1.25rem;margin:0}
+.stats{display:flex;gap:8px;font-size:.9rem}
+.pill{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 12px;white-space:nowrap}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;color:var(--ink)}
+.chip:hover{border-color:var(--brand)}
+.chip[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin-top:6px;overflow-x:auto}
+.tab{background:none;border:0;padding:10px 16px;border-bottom:3px solid transparent;margin-bottom:-2px;color:var(--muted);white-space:nowrap}
+.tab[aria-selected=true]{color:var(--brand);border-bottom-color:var(--brand);font-weight:600}
+main{padding:20px 0 48px}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;min-height:340px;display:flex;flex-direction:column;gap:16px}
+.meta{display:flex;justify-content:space-between;color:var(--muted);font-size:.9rem}
+.bar{height:8px;background:var(--bg);border-radius:99px;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--brand);transition:width .25s}
+.prompt{font-size:clamp(1.6rem,5vw,2.4rem);font-weight:700;text-align:center;margin:12px 0 4px}
+.sub{text-align:center;color:var(--muted);margin:0}
+.flip{perspective:900px;cursor:pointer;border:0;background:none;padding:0;width:100%}
+.face{border:2px solid var(--line);border-radius:14px;padding:40px 16px;text-align:center;background:#fbfaf7;min-height:170px;display:flex;flex-direction:column;justify-content:center}
+.face.back{background:var(--okbg);border-color:#b7e2c8}
+.btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.btn{border:0;border-radius:8px;padding:11px 20px;background:var(--brand);color:#fff;font-weight:600}
+.btn:hover{background:var(--brand-d)}
+.btn.sec{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.sec:hover{border-color:var(--brand);background:#fff}
+.btn.good{background:var(--ok)}.btn.badb{background:var(--bad)}
+.btn:focus-visible,.chip:focus-visible,.tab:focus-visible,.opt:focus-visible,.flip:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.opt{border:2px solid var(--line);background:#fff;border-radius:10px;padding:14px;font-size:1.05rem;text-align:center}
+.opt:hover:not(:disabled){border-color:var(--brand)}
+.opt.ok{background:var(--okbg);border-color:var(--ok)}
+.opt.bad{background:var(--badbg);border-color:var(--bad)}
+input[type=text]{font:inherit;font-size:1.2rem;padding:12px 14px;border:2px solid var(--line);border-radius:10px;width:100%;text-align:center}
+.fb{min-height:1.6em;text-align:center;font-weight:600}
+.fb.ok{color:var(--ok)}.fb.bad{color:var(--bad)}
+.spk{background:none;border:1px solid var(--line);border-radius:50%;width:38px;height:38px;font-size:1.1rem;vertical-align:middle}
+.spk:hover{border-color:var(--brand)}
+.big-spk{width:84px;height:84px;font-size:2.2rem;margin:10px auto;display:block;background:var(--brand);color:#fff;border:0}
+.res{text-align:center}.res .score{font-size:3rem;font-weight:800;color:var(--brand)}
+table{width:100%;border-collapse:collapse;font-size:.95rem}
+td,th{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}
+.boxes{display:flex;gap:3px}.boxes i{width:10px;height:10px;border-radius:2px;background:var(--line)}.boxes i.on{background:var(--ok)}
+.foot{color:var(--muted);font-size:.85rem;text-align:center;margin-top:18px}
+.sr{position:absolute;left:-9999px}
+@media(max-width:560px){.stage{padding:16px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top">
+    <h1>📚 Slovíčka</h1>
+    <div class="stats" aria-live="polite">
+      <span class="pill" id="sXp"></span><span class="pill" id="sStreak"></span><span class="pill" id="sKnown"></span>
+    </div>
+  </div>
+</div></header>
+<div class="wrap">
+  <div class="row" id="langs" role="group" aria-label="Jazyk"></div>
+  <div class="row" id="topics" role="group" aria-label="Téma"></div>
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <main><div class="stage" id="stage" aria-live="polite"></div>
+    <p class="foot">Postup se ukládá pouze ve vašem prohlížeči. <button class="btn sec" id="reset" style="padding:4px 10px;font-size:.8rem">Smazat postup</button></p>
+  </main>
+</div>
+
+<script>
+"use strict";
+/* ---------- DATA: [cizí, česky] ---------- */
+const DATA={
+ en:{name:"Angličtina",flag:"🇬🇧",tts:"en-GB",topics:[
+  {id:"zaklady",name:"Základy",w:[["Hello","Ahoj"],["Goodbye","Nashledanou"],["Please","Prosím"],["Thank you","Děkuji"],["Yes","Ano"],["No","Ne"],["Sorry","Promiňte"],["Good morning","Dobré ráno"]]},
+  {id:"jidlo",name:"Jídlo",w:[["bread","chléb"],["water","voda"],["milk","mléko"],["apple","jablko"],["cheese","sýr"],["coffee","káva"],["chicken","kuře"],["soup","polévka"]]},
+  {id:"cesty",name:"Cestování",w:[["train","vlak"],["ticket","jízdenka"],["airport","letiště"],["hotel","hotel"],["map","mapa"],["street","ulice"],["luggage","zavazadla"],["passport","pas"]]}]},
+ de:{name:"Němčina",flag:"🇩🇪",tts:"de-DE",topics:[
+  {id:"zaklady",name:"Základy",w:[["Hallo","Ahoj"],["Auf Wiedersehen","Nashledanou"],["Bitte","Prosím"],["Danke","Děkuji"],["Ja","Ano"],["Nein","Ne"],["Entschuldigung","Promiňte"],["Guten Morgen","Dobré ráno"]]},
+  {id:"jidlo",name:"Jídlo",w:[["das Brot","chléb"],["das Wasser","voda"],["die Milch","mléko"],["der Apfel","jablko"],["der Käse","sýr"],["der Kaffee","káva"],["das Hähnchen","kuře"],["die Suppe","polévka"]]},
+  {id:"cesty",name:"Cestování",w:[["der Zug","vlak"],["die Fahrkarte","jízdenka"],["der Flughafen","letiště"],["das Hotel","hotel"],["der Stadtplan","plán města"],["die Straße","ulice"],["das Gepäck","zavazadla"],["der Reisepass","cestovní pas"]]}]},
+ es:{name:"Španělština",flag:"🇪🇸",tts:"es-ES",topics:[
+  {id:"zaklady",name:"Základy",w:[["Hola","Ahoj"],["Adiós","Nashledanou"],["Por favor","Prosím"],["Gracias","Děkuji"],["Sí","Ano"],["No","Ne"],["Perdón","Promiňte"],["Buenos días","Dobré ráno"]]},
+  {id:"jidlo",name:"Jídlo",w:[["el pan","chléb"],["el agua","voda"],["la leche","mléko"],["la manzana","jablko"],["el queso","sýr"],["el café","káva"],["el pollo","kuře"],["la sopa","polévka"]]},
+  {id:"cesty",name:"Cestování",w:[["el tren","vlak"],["el billete","jízdenka"],["el aeropuerto","letiště"],["el hotel","hotel"],["el mapa","mapa"],["la calle","ulice"],["el equipaje","zavazadla"],["el pasaporte","cestovní pas"]]}]},
+ fr:{name:"Francouzština",flag:"🇫🇷",tts:"fr-FR",topics:[
+  {id:"zaklady",name:"Základy",w:[["Bonjour","Dobrý den"],["Au revoir","Nashledanou"],["S'il vous plaît","Prosím"],["Merci","Děkuji"],["Oui","Ano"],["Non","Ne"],["Pardon","Promiňte"],["Bonsoir","Dobrý večer"]]},
+  {id:"jidlo",name:"Jídlo",w:[["le pain","chléb"],["l'eau","voda"],["le lait","mléko"],["la pomme","jablko"],["le fromage","sýr"],["le café","káva"],["le poulet","kuře"],["la soupe","polévka"]]},
+  {id:"cesty",name:"Cestování",w:[["le train","vlak"],["le billet","jízdenka"],["l'aéroport","letiště"],["l'hôtel","hotel"],["la carte","mapa"],["la rue","ulice"],["le bagage","zavazadlo"],["le passeport","cestovní pas"]]}]}
+};
+const MODES=[["cards","Kartičky"],["quiz","Kvíz"],["type","Psaní"],["listen","Poslech"],["words","Přehled"]];
+const KEY="slovicka.v1";
+const $=s=>document.querySelector(s);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const norm=s=>s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/ß/g,"ss").replace(/[’`]/g,"'").replace(/[.,!?¡¿]/g,"").replace(/\s+/g," ").trim();
+const today=()=>new Date().toISOString().slice(0,10);
+
+/* ---------- STAV ---------- */
+let S=Object.assign({lang:"en",topic:"zaklady",mode:"cards",xp:0,streak:0,last:"",box:{}},JSON.parse(localStorage.getItem(KEY)||"{}"));
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const wid=(l,w)=>l+"|"+w[0];
+const getBox=(w)=>S.box[wid(S.lang,w)]||0;           // 0 = nové, 1..5
+function grade(w,ok){
+  const k=wid(S.lang,w),b=S.box[k]||0;
+  S.box[k]=ok?Math.min(5,b+1):1;
+  if(ok)S.xp+=10;
+  const t=today();
+  if(S.last!==t){const y=new Date(Date.now()-864e5).toISOString().slice(0,10);S.streak=S.last===y?S.streak+1:1;S.last=t}
+  save();stats();
+}
+const L=()=>DATA[S.lang];
+const topic=()=>L().topics.find(t=>t.id===S.topic)||L().topics[0];
+const allWords=()=>L().topics.flatMap(t=>t.w);
+
+/* ---------- ZVUK ---------- */
+function say(text){
+  if(!("speechSynthesis" in window))return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text.replace(/^(der|die|das|el|la|le|l')\s?/i,m=>m));
+  u.lang=L().tts;u.rate=.9;speechSynthesis.speak(u);
+}
+const spk=(t)=>{const b=document.createElement("button");b.className="spk";b.type="button";b.textContent="🔊";b.setAttribute("aria-label","Přehrát výslovnost: "+t);b.onclick=e=>{e.stopPropagation();say(t)};return b};
+
+/* ---------- POMOCNÉ UI ---------- */
+function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function stats(){
+  $("#sXp").textContent="⭐ "+S.xp+" b.";
+  $("#sStreak").textContent="🔥 "+S.streak+(S.streak===1?" den":" dny/dní");
+  const ws=allWords();$("#sKnown").textContent="✅ "+ws.filter(w=>getBox(w)>=4).length+" / "+ws.length;
+}
+function nav(){
+  const lg=$("#langs");lg.replaceChildren();
+  for(const k in DATA){const b=el("button","chip",DATA[k].flag+" "+DATA[k].name);b.type="button";b.setAttribute("aria-pressed",k===S.lang);b.onclick=()=>{S.lang=k;S.topic=DATA[k].topics[0].id;save();nav();run()};lg.append(b)}
+  const tp=$("#topics");tp.replaceChildren();
+  const all=el("button","chip","Všechna témata");all.type="button";all.setAttribute("aria-pressed",S.topic==="all");all.onclick=()=>{S.topic="all";save();nav();run()};
+  for(const t of L().topics){const b=el("button","chip",t.name);b.type="button";b.setAttribute("aria-pressed",t.id===S.topic);b.onclick=()=>{S.topic=t.id;save();nav();run()};tp.append(b)}
+  tp.append(all);
+  const tb=$("#tabs");tb.replaceChildren();
+  for(const [id,n] of MODES){const b=el("button","tab",n);b.type="button";b.setAttribute("role","tab");b.setAttribute("aria-selected",id===S.mode);b.onclick=()=>{S.mode=id;save();nav();run()};tb.append(b)}
+  stats();
+}
+const pool=()=>S.topic==="all"?allWords():topic().w;
+/* slabší (nižší box) dřív, uvnitř boxu náhodně */
+const queue=n=>shuffle(pool()).sort((a,b)=>getBox(a)-getBox(b)).slice(0,n);
+function head(i,n){
+  const d=el("div");const m=el("div","meta");m.append(el("span",null,"Otázka "+Math.min(i+1,n)+" z "+n),el("span",null,"Správně v řadě se slovo posouvá do vyšší přihrádky"));
+  const bar=el("div","bar"),f=document.createElement("i");f.style.width=(i/n*100)+"%";bar.append(f);d.append(m,bar);return d;
+}
+function results(score,n,again){
+  const st=$("#stage");st.replaceChildren();
+  const d=el("div","res");
+  d.append(el("p",null,"Hotovo!"),el("div","score",score+" / "+n),el("p","sub",score===n?"Bez chyby, skvělé!":score>=n*.7?"Dobrá práce, chyby si zopakujte.":"Procvičujte dál, půjde to."));
+  const b=el("div","btns");b.style.marginTop="20px";const r=el("button","btn","Znovu");r.onclick=again;b.append(r);d.append(b);st.append(d);
+}
+
+/* ---------- REŽIMY ---------- */
+function run(){({cards,quiz,type,listen,words}[S.mode])()}
+
+function cards(){
+  const q=queue(10);let i=0,score=0;
+  const st=$("#stage");
+  function show(){
+    if(i>=q.length)return results(score,q.length,cards);
+    const w=q[i];let flipped=false;
+    st.replaceChildren(head(i,q.length));
+    const f=el("button","flip");f.type="button";f.setAttribute("aria-label","Otočit kartičku");
+    const face=el("div","face");
+    const p=el("div","prompt",w[0]);face.append(p,el("p","sub","Klikněte nebo stiskněte mezerník pro zobrazení překladu"));
+    f.append(face);
+    const act=el("div","btns");
+    const turn=()=>{if(flipped)return;flipped=true;face.className="face back";p.textContent=w[1];face.lastChild.textContent=w[0];
+      act.replaceChildren();
+      const no=el("button","btn badb","Nevěděl/a jsem");no.onclick=()=>{grade(w,false);i++;show()};
+      const yes=el("button","btn good","Věděl/a jsem");yes.onclick=()=>{grade(w,true);score++;i++;show()};
+      act.append(no,yes);yes.focus()};
+    f.onclick=turn;
+    const sp=el("div","btns");sp.append(spk(w[0]));
+    act.append(Object.assign(el("button","btn sec","Ukázat překlad"),{onclick:turn}));
+    st.append(f,sp,act);f.focus();
+  }
+  show();
+}
+
+function quiz(){
+  const n=Math.min(10,pool().length),q=queue(n);let i=0,score=0;const st=$("#stage");
+  function show(){
+    if(i>=q.length)return results(score,q.length,quiz);
+    const w=q[i],toCz=Math.random()<.5;
+    const ask=toCz?w[0]:w[1],ans=toCz?w[1]:w[0],idx=toCz?1:0;
+    const wrong=shuffle(allWords().filter(x=>x[idx]!==ans)).slice(0,3).map(x=>x[idx]);
+    st.replaceChildren(head(i,q.length));
+    const p=el("div","prompt",ask);
+    st.append(p,el("p","sub",toCz?"Vyberte český překlad":"Vyberte správný překlad do jazyka: "+L().name.toLowerCase()));
+    if(toCz){const s=el("div","btns");s.append(spk(w[0]));st.append(s)}
+    const o=el("div","opts");const fb=el("div","fb");let done=false;
+    for(const c of shuffle([ans,...wrong])){
+      const b=el("button","opt",c);b.type="button";
+      b.onclick=()=>{if(done)return;done=true;const ok=c===ans;grade(w,ok);if(ok)score++;
+        b.classList.add(ok?"ok":"bad");[...o.children].forEach(x=>{x.disabled=true;if(x.textContent===ans)x.classList.add("ok")});
+        fb.className="fb "+(ok?"ok":"bad");fb.textContent=ok?"Správně! +10 b.":"Správná odpověď: "+ans;
+        if(!toCz)say(ans);else if(ok){}
+        const nx=el("button","btn","Další");nx.onclick=()=>{i++;show()};const bt=el("div","btns");bt.append(nx);st.append(bt);nx.focus()};
+      o.append(b);
+    }
+    st.append(o,fb);
+  }
+  show();
+}
+
+function type(){
+  const n=Math.min(10,pool().length),q=queue(n);let i=0,score=0;const st=$("#stage");
+  function show(){
+    if(i>=q.length)return results(score,q.length,type);
+    const w=q[i];st.replaceChildren(head(i,q.length));
+    st.append(el("div","prompt",w[1]),el("p","sub","Napište překlad do jazyka: "+L().name.toLowerCase()+" (diakritika a velká písmena nevadí)"));
+    const inp=el("input");inp.type="text";inp.autocomplete="off";inp.autocapitalize="off";inp.spellcheck=false;inp.setAttribute("aria-label","Váš překlad");
+    const fb=el("div","fb"),bt=el("div","btns");const go=el("button","btn","Zkontrolovat");bt.append(go);
+    let checked=false;
+    const strip=s=>norm(s.replace(/^(der|die|das|el|la|los|las|le|les|l')\s?/i,""));
+    const check=()=>{
+      if(checked){i++;show();return}
+      if(!inp.value.trim())return;
+      checked=true;
+      const a=norm(inp.value),c=norm(w[0]);
+      const ok=a===c||(a===strip(w[0])&&strip(w[0])!==""); // článek je nepovinný
+      grade(w,ok);if(ok)score++;
+      fb.className="fb "+(ok?"ok":"bad");fb.textContent=ok?"Správně! +10 b. ("+w[0]+")":"Správně je: "+w[0];
+      inp.disabled=true;go.textContent="Další";say(w[0]);go.focus();
+    };
+    go.onclick=check;inp.onkeydown=e=>{if(e.key==="Enter")check()};
+    const hint=el("button","btn sec","Nápověda");hint.type="button";hint.onclick=()=>{fb.className="fb";fb.textContent="Začíná na „"+w[0][0]+"“ a má "+w[0].length+" znaků."};
+    bt.append(hint);
+    st.append(inp,fb,bt);inp.focus();
+  }
+  show();
+}
+
+function listen(){
+  const n=Math.min(10,pool().length),q=queue(n);let i=0,score=0;const st=$("#stage");
+  if(!("speechSynthesis" in window)){st.replaceChildren(el("p",null,"Váš prohlížeč nepodporuje syntézu řeči, režim Poslech proto není dostupný."));return}
+  function show(){
+    if(i>=q.length)return results(score,q.length,listen);
+    const w=q[i];st.replaceChildren(head(i,q.length));
+    st.append(el("p","sub","Poslechněte si slovo a vyberte český překlad"));
+    const big=el("button","spk big-spk","🔊");big.type="button";big.setAttribute("aria-label","Přehrát slovo");big.onclick=()=>say(w[0]);st.append(big);
+    setTimeout(()=>say(w[0]),250);
+    const wrong=shuffle(allWords().filter(x=>x[1]!==w[1])).slice(0,3).map(x=>x[1]);
+    const o=el("div","opts"),fb=el("div","fb");let done=false;
+    for(const c of shuffle([w[1],...wrong])){
+      const b=el("button","opt",c);b.type="button";
+      b.onclick=()=>{if(done)return;done=true;const ok=c===w[1];grade(w,ok);if(ok)score++;
+        b.classList.add(ok?"ok":"bad");[...o.children].forEach(x=>{x.disabled=true;if(x.textContent===w[1])x.classList.add("ok")});
+        fb.className="fb "+(ok?"ok":"bad");fb.textContent=(ok?"Správně! ":"Ne tak docela. ")+w[0]+" = "+w[1];
+        const nx=el("button","btn","Další");nx.onclick=()=>{i++;show()};const bt=el("div","btns");bt.append(nx);st.append(bt);nx.focus()};
+      o.append(b);
+    }
+    st.append(o,fb);
+  }
+  show();
+}
+
+function words(){
+  const st=$("#stage");st.replaceChildren();
+  const t=el("table");const h=el("tr");for(const x of ["Slovo","Česky","","Naučeno"])h.append(el("th",null,x));t.append(h);
+  const src=S.topic==="all"?allWords():topic().w;
+  for(const w of src){
+    const r=el("tr");r.append(el("td",null,w[0]),el("td",null,w[1]));
+    const s=el("td");s.append(spk(w[0]));r.append(s);
+    const bx=el("td");const bs=el("div","boxes");bs.title="Přihrádka "+getBox(w)+" z 5";
+    for(let k=1;k<=5;k++){const i=document.createElement("i");if(k<=getBox(w))i.className="on";bs.append(i)}
+    bx.append(bs);r.append(bx);t.append(r);
+  }
+  st.append(el("p","sub","Každé slovo má pět přihrádek. Správná odpověď ho posune výš, chyba vrátí na začátek. Slabší slova se v cvičeních objevují dřív."),t);
+}
+
+$("#reset").onclick=()=>{if(confirm("Opravdu smazat veškerý postup, body i sérii?")){localStorage.removeItem(KEY);S=Object.assign(S,{xp:0,streak:0,last:"",box:{}});save();nav();run()}};
+document.addEventListener("keydown",e=>{if(e.code==="Space"&&S.mode==="cards"&&document.activeElement.tagName==="BODY"){const f=document.querySelector(".flip");if(f){e.preventDefault();f.click()}}});
+nav();run();
+</script>
+</body>
+</html>
